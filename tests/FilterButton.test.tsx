@@ -1,36 +1,29 @@
-// __tests__/components/FilterButton.test.tsx
-
-import { render, screen, fireEvent } from '@testing-library/react';
-import FilterButton from '../src/components/FilterButton';
+import { render, fireEvent, screen } from '@testing-library/react';
+import FilterButton from './FilterButton';
 
 describe('FilterButton', () => {
-  it('should handle button click for "all" status', () => {
-    const mockOnChangeStatus = jest.fn();
-    render(<FilterButton status="all" onChangeStatus={mockOnChangeStatus} />);
-
-    const allButton = screen.getByLabelText('Show all tasks');
-    fireEvent.click(allButton);
-
-    expect(mockOnChangeStatus).toHaveBeenCalledWith('all');
+  it('renders the filter options correctly', () => {
+    render(<FilterButton filter="all" setFilter={() => {}} />);
+    
+    expect(screen.getByText('All')).toBeInTheDocument();
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+    expect(screen.getByText('Pending')).toBeInTheDocument();
   });
 
-  it('should handle button click for "completed" status', () => {
-    const mockOnChangeStatus = jest.fn();
-    render(<FilterButton status="completed" onChangeStatus={mockOnChangeStatus} />);
+  it('updates the filter when a different option is selected', () => {
+    const mockSetFilter = jest.fn();
 
-    const completedButton = screen.getByLabelText('Show completed tasks');
-    fireEvent.click(completedButton);
-
-    expect(mockOnChangeStatus).toHaveBeenCalledWith('completed');
+    render(<FilterButton filter="all" setFilter={mockSetFilter} />);
+    
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'completed' } });
+    
+    expect(mockSetFilter).toHaveBeenCalledWith('completed');
   });
 
-  it('should handle button click for "inProgress" status', () => {
-    const mockOnChangeStatus = jest.fn();
-    render(<FilterButton status="inProgress" onChangeStatus={mockOnChangeStatus} />);
-
-    const inProgressButton = screen.getByLabelText('Show in progress tasks');
-    fireEvent.click(inProgressButton);
-
-    expect(mockOnChangeStatus).toHaveBeenCalledWith('inProgress');
+  it('displays the selected filter as the initial option', () => {
+    render(<FilterButton filter="completed" setFilter={() => {}} />);
+    
+    const selectElement = screen.getByRole('combobox');
+    expect(selectElement.value).toBe('completed');
   });
 });

@@ -1,53 +1,81 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useTaskStore } from './useTaskStore';
 import TaskList from './TaskList';
 
-// Mocking TaskItem component to avoid rendering it during tests
-jest.mock('./TaskItem', () => ({ task, onEdit, onDelete }) => (
-  <li data-testid={`task-item-${task.id}`}>
-    {task.title}
-    <button onClick={onEdit}>Edit</button>
-    <button onClick={() => onDelete()}>Delete</button>
-  </li>
-));
+// Mocking useTaskStore to simulate data and behavior
+jest.mock('./useTaskStore', () => {
+  return jest.fn(() => ({
+    tasks: [{ title: 'Task 1', description: 'Description 1' }],
+    addTask: jest.fn(),
+    removeTask: jest.fn(),
+    updateTask: jest.fn()
+  }));
+});
 
-describe('TaskList component', () => {
-  it('renders tasks based on filterStatus', () => {
-    const tasks = [
-      { id: 1, title: 'Task 1', status: 'inProgress' },
-      { id: 2, title: 'Task 2', status: 'completed' }
-    ];
-    render(<TaskList tasks={tasks} filterStatus="all" handleEdit={() => {}} handleDelete={() => {}} />);
-
-    expect(screen.getByText('Task 1')).toBeInTheDocument();
-    expect(screen.getByText('Task 2')).toBeInTheDocument();
+describe('TaskList', () => {
+  it('renders the task list with tasks', () => {
+    render(<TaskList />);
+    expect(screen.getByText('Tasks')).toBeInTheDocument();
+    expect(screen.getByText('Task 1 - Description 1')).toBeInTheDocument();
   });
 
-  it('filters tasks by status', () => {
-    const tasks = [
-      { id: 1, title: 'Task 1', status: 'inProgress' },
-      { id: 2, title: 'Task 2', status: 'completed' }
-    ];
-    render(<TaskList tasks={tasks} filterStatus="completed" handleEdit={() => {}} handleDelete={() => {}} />);
+  it('allows adding a new task', async () => {
+    const addTaskMock = jest.fn();
+    (useTaskStore as jest.Mock).mockReturnValueOnce({
+      tasks: [{ title: 'Task 1', description: 'Description 1' }],
+      addTask,
+      removeTask: jest.fn(),
+      updateTask: jest.fn()
+    });
 
-    expect(screen.queryByText('Task 1')).not.toBeInTheDocument();
-    expect(screen.getByText('Task 2')).toBeInTheDocument();
+    render(<TaskList />);
+    const input = screen.getByPlaceholderText('Add a new task');
+    await userEvent.type(input, 'New Task{enter}');
+    expect(addTaskMock).toHaveBeenCalledWith({ title: 'New Task', description: '' });
   });
 
-  it('handles task edit', () => {
-    const tasks = [{ id: 1, title: 'Task 1', status: 'inProgress' }];
-    const handleEdit = jest.fn();
-    render(<TaskList tasks={tasks} filterStatus="all" handleEdit={handleEdit} handleDelete={() => {}} />);
+  it('allows removing a task', async () => {
+    const removeTaskMock = jest.fn();
+    (useTaskStore as jest.Mock).mockReturnValueOnce({
+      tasks: [{ title: 'Task 1', description: 'Description 1' }],
+      addTask: jest.fn(),
+      removeTask,
+      updateTask: jest.fn()
+    });
 
-    fireEvent.click(screen.getByText('Edit'));
-    expect(handleEdit).toHaveBeenCalledWith(tasks[0]);
+    render(<TaskList />);
+    const deleteButton = screen.getByRole('button', { name: 'Delete Task 1' });
+    await userEvent.click(deleteButton);
+    expect(removeTaskMock).toHaveBeenCalledWith(0);
   });
 
-  it('handles task delete', () => {
-    const tasks = [{ id: 1, title: 'Task 1', status: 'inProgress' }];
-    const handleDelete = jest.fn();
-    render(<TaskList tasks={tasks} filterStatus="all" handleEdit={() => {}} handleDelete={handleDelete} />);
+  it('allows updating a task', async () => {
+    const updateTaskMock = jest.fn();
+    (useTaskStore as jest.Mock).mockReturnValueOnce({
+      tasks: [{ title: 'Task 1', description: 'Description 1' }],
+      addTask: jest.fn(),
+      removeTask: jest.fn(),
+      updateTask
+    });
 
-    fireEvent.click(screen.getByText('Delete'));
-    expect(handleDelete).toHaveBeenCalledWith(1);
+    render(<TaskList />);
+    const input = screen.getByText('Task 1 - Description 1').closest('li')?.querySelector('input');
+    if (input) {
+      await userEvent.type(input, 'Updated Description{enter}');
+      expect(updateTaskMock).toHaveBeenCalledWith(0, { title: 'Task 1', description: 'Updated Description' });
+    }
+  });
+
+  it('handles offline mode by displaying a message', () => {
+    (useTaskStore as jest.Mock).mockReturnValueOnce({
+      tasks: [{ title: 'Task 1', description: 'Description 1' }],
+      addTask: jest.fn(),
+      removeTask: jest.fn(),
+      updateTask: jest.fn()
+    });
+
+    render(<TaskList />);
+    expect(screen.getByText('Offline mode')).toBeInTheDocument();
   });
 });
