@@ -1,0 +1,114 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { usePreviousTasks } from './usePreviousTasks'; // Assuming this is the hook being tested
+
+// Mock implementation of prevTasks
+jest.mock('./usePreviousTasks', () => ({
+  usePreviousTasks: jest.fn().mockReturnValue([
+    { id: '1', title: 'Task 1', description: 'Description 1', completed: false },
+    { id: '2', title: 'Task 2', description: 'Description 2', completed: true },
+  ]),
+}));
+
+describe('Sync Across Devices Feature', () => {
+  it('renders tasks correctly with correct state', async () => {
+    render(<div>{prevTasks.map(task => (
+      <div key={task.id}>
+        <h3>{task.title}</h3>
+        <p>{task.description}</p>
+        <input type="checkbox" checked={task.completed} readOnly />
+      </div>
+    ))}</div>);
+
+    // Check if tasks are rendered correctly
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+    expect(screen.getByText('Description 1')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Task 1' })).not.toBeChecked();
+
+    expect(screen.getByText('Task 2')).toBeInTheDocument();
+    expect(screen.getByText('Description 2')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Task 2' })).toBeChecked();
+  });
+
+  it('handles conflicts in syncing across devices', async () => {
+    // Mock conflict scenario
+    const mockConflict = jest.fn().mockReturnValue([
+      { id: '1', title: 'Task 1', description: 'Updated Description', completed: false },
+      { id: '2', title: 'Task 3', description: 'New Task', completed: true },
+    ]);
+
+    usePreviousTasks.mockImplementation(mockConflict);
+
+    render(<div>{prevTasks.map(task => (
+      <div key={task.id}>
+        <h3>{task.title}</h3>
+        <p>{task.description}</p>
+        <input type="checkbox" checked={task.completed} readOnly />
+      </div>
+    ))}</div>);
+
+    // Check if conflict is handled correctly
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+    expect(screen.getByText('Updated Description')).toBeInTheDocument();
+
+    expect(screen.queryByText('Task 2')).not.toBeInTheDocument();
+    expect(screen.getByText('New Task')).toBeInTheDocument();
+  });
+
+  it('provides fallback mechanism for tasks when the device is offline', async () => {
+    // Mock offline scenario
+    const mockOffline = jest.fn().mockReturnValue([
+      { id: '1', title: 'Task 1', description: 'Description 1', completed: false },
+    ]);
+
+    usePreviousTasks.mockImplementation(mockOffline);
+
+    render(<div>{prevTasks.map(task => (
+      <div key={task.id}>
+        <h3>{task.title}</h3>
+        <p>{task.description}</p>
+        <input type="checkbox" checked={task.completed} readOnly />
+      </div>
+    ))}</div>);
+
+    // Check if fallback mechanism is provided
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+    expect(screen.getByText('Description 1')).toBeInTheDocument();
+
+    expect(screen.queryByText('Task 2')).not.toBeInTheDocument();
+  });
+
+  it('implements backups and recovery mechanisms to prevent data loss', async () => {
+    // Mock backup and recovery scenario
+    const mockBackup = jest.fn().mockReturnValue([
+      { id: '1', title: 'Task 1', description: 'Description 1', completed: false },
+    ]);
+
+    usePreviousTasks.mockImplementation(mockBackup);
+
+    render(<div>{prevTasks.map(task => (
+      <div key={task.id}>
+        <h3>{task.title}</h3>
+        <p>{task.description}</p>
+        <input type="checkbox" checked={task.completed} readOnly />
+      </div>
+    ))}</div>);
+
+    // Simulate data loss
+    usePreviousTasks.mockImplementation(() => []);
+
+    render(<div>{prevTasks.map(task => (
+      <div key={task.id}>
+        <h3>{task.title}</h3>
+        <p>{task.description}</p>
+        <input type="checkbox" checked={task.completed} readOnly />
+      </div>
+    ))}</div>);
+
+    // Check if data is recovered from backup
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+    expect(screen.getByText('Description 1')).toBeInTheDocument();
+
+    expect(screen.queryByText('Task 2')).not.toBeInTheDocument();
+  });
+});

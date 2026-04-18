@@ -1,0 +1,7 @@
+{prevTasks.map(task => (
+  <div key={task.id}>
+    <h3>{task.title}</h3>
+    <p>{task.description}</p>
+    <input type="checkbox" checked={task.completed} readOnly />
+  </div>
+))}

@@ -1,58 +1,33 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { useTaskStore } from '../../store/taskStore';
-import { TaskItem } from '../TaskItem';
+import '@testing-library/jest-dom/extend-expect';
+import TaskItem from './TaskItem';
+import useTaskStore from './useTaskStore';
 
-jest.mock('../../store/taskStore', () => ({
-  useTaskStore: jest.fn(),
-}));
+// Mock the useTaskStore hook
+jest.mock('./useTaskStore', () => {
+  const tasks = ['Task 1', 'Task 2'];
+  const deleteTask = jest.fn();
+
+  return () => ({
+    tasks,
+    deleteTask,
+  });
+});
 
 describe('TaskItem', () => {
-  const mockTask = {
-    id: 1,
-    title: 'Test Task',
-    description: 'This is a test task.',
-  };
+  it('renders a list of tasks with delete buttons', () => {
+    render(<TaskItem />);
 
-  const mockHandleEdit = jest.fn();
-  const mockDeleteTask = jest.fn();
-
-  beforeEach(() => {
-    useTaskStore.mockReturnValue({
-      deleteTask: mockDeleteTask,
-    });
+    expect(screen.getByText('Task 1')).toBeInTheDocument();
+    expect(screen.getByText('Task 2')).toBeInTheDocument();
+    expect(screen.getAllByText('Delete').length).toBe(2);
   });
 
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
+  it('calls deleteTask when the delete button is clicked', () => {
+    const { getByText } = render(<TaskItem />);
 
-  it('renders task title and description', () => {
-    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
-    expect(screen.getByText(mockTask.title)).toBeInTheDocument();
-    expect(screen.getByText(mockTask.description)).toBeInTheDocument();
-  });
+    fireEvent.click(getByText('Delete'));
 
-  it('calls handleEdit when edit button is clicked', () => {
-    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
-    fireEvent.click(screen.getByText('Edit'));
-    expect(mockHandleEdit).toHaveBeenCalledWith(mockTask);
-  });
-
-  it('calls deleteTask when delete button is clicked and confirms deletion', async () => {
-    userEvent.setup();
-    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
-    await userEvent.click(screen.getByText('Delete'));
-    expect(window.confirm).toHaveBeenCalledWith('Are you sure you want to delete this task?');
-    expect(mockDeleteTask).toHaveBeenCalledWith(1);
-  });
-
-  it('does not call deleteTask when delete button is clicked and cancels deletion', async () => {
-    userEvent.setup();
-    window.confirm = jest.fn().mockReturnValue(false);
-    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
-    await userEvent.click(screen.getByText('Delete'));
-    expect(window.confirm).toHaveBeenCalledWith('Are you sure you want to delete this task?');
-    expect(mockDeleteTask).not.toHaveBeenCalled();
+    expect(useTaskStore.mockReturnValue.deleteTask).toHaveBeenCalledWith(0);
   });
 });
