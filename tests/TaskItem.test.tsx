@@ -1,63 +1,58 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import TaskItem from './TaskItem';
-import { Task } from '../../models/task';
+import { useTaskStore } from '../../store/taskStore';
+import { TaskItem } from '../TaskItem';
 
-describe('TaskItem Component', () => {
-  const task: Task = {
+jest.mock('../../store/taskStore', () => ({
+  useTaskStore: jest.fn(),
+}));
+
+describe('TaskItem', () => {
+  const mockTask = {
     id: 1,
     title: 'Test Task',
-    dueDate: new Date().toISOString(),
-    completed: false
+    description: 'This is a test task.',
   };
 
-  const mockOnEdit = jest.fn();
-  const mockOnDelete = jest.fn();
+  const mockHandleEdit = jest.fn();
+  const mockDeleteTask = jest.fn();
 
   beforeEach(() => {
-    render(<TaskItem task={task} onEdit={mockOnEdit} onDelete={mockOnDelete} />);
-  });
-
-  it('renders the task title', () => {
-    expect(screen.getByText(task.title)).toBeInTheDocument();
-  });
-
-  it('renders the due date in a readable format', () => {
-    const dueDateElement = screen.getByText(/Due Date:/);
-    expect(dueDateElement).toHaveAccessibleName(`Due Date: ${new Date(task.dueDate).toLocaleDateString()}`);
-  });
-
-  it('calls onEdit when edit button is clicked', () => {
-    const editButton = screen.getByRole('button', { name: 'Edit' });
-    fireEvent.click(editButton);
-    expect(mockOnEdit).toHaveBeenCalledWith(task);
-  });
-
-  it('calls onDelete when delete button is clicked', () => {
-    const deleteButton = screen.getByRole('button', { name: 'Delete' });
-    fireEvent.click(deleteButton);
-    expect(mockOnDelete).toHaveBeenCalledWith(task.id);
-  });
-
-  // Edge Cases
-
-  it('does not render task with empty title', () => {
-    const emptyTask: Task = { ...task, title: '' };
-    render(<TaskItem task={emptyTask} onEdit={mockOnEdit} onDelete={mockOnDelete} />);
-    expect(screen.queryByText(task.title)).not.toBeInTheDocument();
-  });
-
-  it('does not render task with invalid date format', () => {
-    const invalidDateTask: Task = { ...task, dueDate: 'invalid-date' };
-    render(<TaskItem task={invalidDateTask} onEdit={mockOnEdit} onDelete={mockOnDelete} />);
-    expect(screen.queryByText(/Due Date:/)).not.toBeInTheDocument();
-  });
-
-  it('does not render duplicate tasks', () => {
-    const duplicateTasks = [task, task];
-    duplicateTasks.forEach((t) => {
-      render(<TaskItem key={t.id} task={t} onEdit={mockOnEdit} onDelete={mockOnDelete} />);
+    useTaskStore.mockReturnValue({
+      deleteTask: mockDeleteTask,
     });
-    expect(screen.getAllByText(task.title).length).toBe(1);
+  });
+
+  afterEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('renders task title and description', () => {
+    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
+    expect(screen.getByText(mockTask.title)).toBeInTheDocument();
+    expect(screen.getByText(mockTask.description)).toBeInTheDocument();
+  });
+
+  it('calls handleEdit when edit button is clicked', () => {
+    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
+    fireEvent.click(screen.getByText('Edit'));
+    expect(mockHandleEdit).toHaveBeenCalledWith(mockTask);
+  });
+
+  it('calls deleteTask when delete button is clicked and confirms deletion', async () => {
+    userEvent.setup();
+    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
+    await userEvent.click(screen.getByText('Delete'));
+    expect(window.confirm).toHaveBeenCalledWith('Are you sure you want to delete this task?');
+    expect(mockDeleteTask).toHaveBeenCalledWith(1);
+  });
+
+  it('does not call deleteTask when delete button is clicked and cancels deletion', async () => {
+    userEvent.setup();
+    window.confirm = jest.fn().mockReturnValue(false);
+    render(<TaskItem task={mockTask} handleEdit={mockHandleEdit} />);
+    await userEvent.click(screen.getByText('Delete'));
+    expect(window.confirm).toHaveBeenCalledWith('Are you sure you want to delete this task?');
+    expect(mockDeleteTask).not.toHaveBeenCalled();
   });
 });
